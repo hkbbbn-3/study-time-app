@@ -42,3 +42,27 @@ test('27-minute edit persists unchanged through both click and Enter submission'
     assert.equal(record.memo,'追記');
   }
 });
+
+test('Enter with nothing focused submits the manual record form only when it is safe to',()=>{
+  const body = {};
+  const run = (ui={}, event={}, modalOpen=false) => {
+    let submitted = 0, prevented = 0;
+    const c = {ui:{tab:'record',recordMode:'manual',...ui,form:{subjectIds:['s'],...(ui.form||{})}},
+      document:{body,querySelector:()=>modalOpen?{}:null},submitRecordFromKeyboard:()=>{submitted++;}};
+    load(c,'function onDocumentKeydown(e){','function submitRecordFromKeyboard(){');
+    c.onDocumentKeydown({key:'Enter',target:body,preventDefault:()=>{prevented++;},...event});
+    assert.equal(prevented,submitted,'the key is only swallowed when it submits');
+    return submitted;
+  };
+  assert.equal(run(),1,'subject picked, then Enter');
+  assert.equal(run({},{key:'a'}),0);
+  assert.equal(run({},{target:{}}),0,'a focused button or field keeps its own Enter');
+  assert.equal(run({},{repeat:true}),0,'holding Enter must not save twice');
+  assert.equal(run({},{isComposing:true}),0);
+  assert.equal(run({},{keyCode:229}),0);
+  for(const mod of ['shiftKey','ctrlKey','metaKey','altKey']) assert.equal(run({},{[mod]:true}),0,mod);
+  assert.equal(run({tab:'home'}),0);
+  assert.equal(run({recordMode:'timer'}),0,'the timer screen must not save the hidden manual form');
+  assert.equal(run({form:{subjectIds:[]}}),0,'right after saving, a second Enter must not replace the undo toast');
+  assert.equal(run({},{},true),0,'a modal is open');
+});

@@ -7,6 +7,8 @@ function bindEvents(){
   root.addEventListener('change', onChange);
   root.addEventListener('input', onInput);
   root.addEventListener('keydown', onKeydown);
+  // bindEvents runs on every render; adding the same function again does not register it twice.
+  document.addEventListener('keydown', onDocumentKeydown);
 }
 
 function onKeydown(e){
@@ -43,6 +45,18 @@ function onKeydown(e){
   if(!btn) return;
   e.preventDefault();
   btn.click();
+}
+
+// Picking a subject redraws the screen, which drops the focus to <body>, outside #canvas. Enter there still has to
+// save the record. A focused button or field is left alone, and so is an empty form, so that a second Enter right
+// after saving does not replace the 取り消す toast with a "pick a subject" message.
+function onDocumentKeydown(e){
+  if(e.key !== 'Enter' || e.target !== document.body) return;
+  if(e.repeat || e.isComposing || e.keyCode === 229 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(ui.tab !== 'record' || ui.recordMode !== 'manual' || ui.form.subjectIds.length === 0) return;
+  if(document.querySelector('.modal-box')) return;
+  e.preventDefault();
+  submitRecordFromKeyboard();
 }
 
 function submitRecordFromKeyboard(){
